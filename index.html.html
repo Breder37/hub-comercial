@@ -1,0 +1,1579 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Hub Comercial — Televendas Atacado B2B</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', sans-serif; }
+    .tab-btn.active { background-color: #DC2626; color: #FFFFFF; }
+    .tab-btn.active svg { color: #FFFFFF; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #F1F5F9; }
+    ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 antialiased">
+
+  <!-- Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden items-center gap-2 rounded-xl bg-slate-900 px-4 py-3 text-sm font-medium text-white shadow-xl transition-all">
+    <span class="h-2 w-2 rounded-full bg-red-500"></span>
+    <span id="toast-msg">Ação realizada!</span>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900">Confirmar exclusão</h3>
+      <p id="confirm-text" class="mt-2 text-sm text-slate-600">Tem certeza que deseja excluir este item?</p>
+      <div class="mt-5 flex justify-end gap-2">
+        <button id="confirm-cancel" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancelar</button>
+        <button id="confirm-ok" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Login Modal -->
+  <div id="admin-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-bold text-slate-900">Acesso Administrador</h3>
+      <p class="mt-1 text-sm text-slate-600">Digite a senha de Admin para editar metas, comissões, paletização e configurações.</p>
+      <form id="admin-login-form" class="mt-4 space-y-3">
+        <input id="admin-pass-input" type="password" required placeholder="Senha de Admin" class="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none" />
+        <p id="admin-login-error" class="hidden text-xs font-semibold text-rose-600">Senha incorreta. Tente novamente.</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" id="admin-cancel" class="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Cancelar</button>
+          <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Entrar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Order Items Modal -->
+  <div id="itens-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-3xl rounded-2xl bg-white p-6 shadow-2xl">
+      <div class="flex items-start justify-between border-b border-slate-100 pb-3">
+        <div>
+          <h3 id="itens-modal-title" class="text-lg font-bold text-slate-900">Itens do Pedido</h3>
+          <p id="itens-modal-sub" class="text-xs text-slate-500"></p>
+        </div>
+        <button id="itens-modal-close" class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">✕</button>
+      </div>
+      <div class="mt-4 overflow-x-auto">
+        <table class="w-full text-left text-sm">
+          <thead class="bg-slate-100 text-xs uppercase text-slate-600">
+            <tr>
+              <th class="px-3 py-2">Código</th>
+              <th class="px-3 py-2">Produto</th>
+              <th class="px-3 py-2">Categoria</th>
+              <th class="px-3 py-2 text-right">Qtd. Unit.</th>
+              <th class="px-3 py-2 text-right">Valor</th>
+              <th class="px-3 py-2 text-right">Comissão</th>
+            </tr>
+          </thead>
+          <tbody id="itens-modal-tbody" class="divide-y divide-slate-100"></tbody>
+          <tfoot id="itens-modal-tfoot" class="bg-slate-50 font-bold text-slate-900"></tfoot>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mobile Overlay -->
+  <div id="mobile-overlay" class="fixed inset-0 z-30 hidden bg-slate-900/50 lg:hidden"></div>
+
+  <div class="flex min-h-screen">
+    <!-- Sidebar -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 z-40 flex w-64 -translate-x-full flex-col bg-slate-950 text-slate-300 transition-transform duration-200 lg:static lg:translate-x-0">
+      <div class="flex h-16 items-center justify-between border-b border-slate-800 px-5">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 font-extrabold text-white shadow">H</div>
+          <div>
+            <h1 class="text-base font-extrabold leading-tight text-white">HUB COMERCIAL</h1>
+            <p class="text-[11px] font-medium text-slate-400">Televendas Atacado B2B</p>
+          </div>
+        </div>
+        <button id="close-sidebar-btn" class="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-white lg:hidden">
+          <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <nav class="flex-1 space-y-1 p-3">
+        <button data-tab="dashboard" class="tab-btn active flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          Visão Geral
+        </button>
+        <button data-tab="vendedores" class="tab-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          Vendedores e Metas
+        </button>
+        <button data-tab="pedidos" class="tab-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+          Pedidos (por Item)
+        </button>
+        <button data-tab="comissoes" class="tab-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Comissões
+        </button>
+        <button data-tab="paletizacao" class="tab-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4"/></svg>
+          Paletização
+        </button>
+        <button data-tab="info" class="tab-btn flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition hover:bg-slate-800 hover:text-white">
+          <svg class="h-5 w-5 text-slate-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+          Informações do Portal
+        </button>
+      </nav>
+
+      <div class="border-t border-slate-800 p-4 text-xs text-slate-400 space-y-1">
+        <p class="font-semibold text-slate-200">Regras de Frota</p>
+        <p>• Truck: até 14.000 kg (10 pal.)</p>
+        <p>• Carreta: até 32.000 kg (20 pal.)</p>
+        <p>• <span class="text-red-400 font-semibold">Carreta Sider:</span> obrigatório c/ Lã</p>
+        <p class="pt-2 font-semibold text-slate-200">Comissões (por Item)</p>
+        <p>• Aço: <span class="text-white font-semibold">1,00%</span></p>
+        <p>• Placas: <span class="text-white font-semibold">0,50%</span></p>
+        <p>• Glasroc: <span class="text-white font-semibold">0,75%</span></p>
+        <p>• Complementos: <span class="text-white font-semibold">0,75%</span></p>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <div class="flex flex-1 flex-col min-w-0">
+      <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-slate-200 bg-white/95 px-4 backdrop-blur lg:px-8">
+        <div class="flex items-center gap-3">
+          <button id="mobile-menu-btn" class="rounded-lg border border-slate-200 p-2 text-slate-600 hover:bg-slate-50 lg:hidden">
+            <svg class="h-5 w-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
+          <div>
+            <h2 id="page-title" class="text-lg font-bold text-slate-900">Visão Geral</h2>
+            <p class="text-xs text-slate-500">Referência: Dezembro / 2026 • Hub Comercial</p>
+          </div>
+        </div>
+        <button id="role-toggle-btn" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200">
+          <span id="role-dot" class="h-2 w-2 rounded-full bg-amber-500"></span>
+          <span id="role-label">Modo Equipe (Entrar Admin)</span>
+        </button>
+      </header>
+
+      <main class="flex-1 p-4 lg:p-8 space-y-6">
+
+        <!-- TAB: DASHBOARD -->
+        <section id="tab-dashboard" class="tab-panel space-y-6">
+          <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Meta Total (Mês)</p>
+              <p id="kpi-meta" class="mt-2 text-2xl font-extrabold text-slate-900">R$ 0,00</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Vendido (Válido)</p>
+              <p id="kpi-vendido" class="mt-2 text-2xl font-extrabold text-slate-900">R$ 0,00</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Total Entregue</p>
+              <p id="kpi-entregue" class="mt-2 text-2xl font-extrabold text-emerald-600">R$ 0,00</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">% da Meta Atingida</p>
+              <p id="kpi-pct" class="mt-2 text-2xl font-extrabold text-red-600">0,00%</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Pendente de Entrega</p>
+              <p id="kpi-pendente" class="mt-2 text-2xl font-extrabold text-amber-600">R$ 0,00</p>
+            </div>
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">Cancelados</p>
+              <p id="kpi-cancelado" class="mt-2 text-2xl font-extrabold text-rose-600">R$ 0,00</p>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-base font-bold text-slate-900">Ranking de Vendedores (% da Meta Entregue)</h3>
+            <p class="text-xs text-slate-500">Consolidado da base + pedidos por item registrados no Hub</p>
+            <div id="dashboard-ranking" class="mt-4 space-y-4"></div>
+          </div>
+        </section>
+
+        <!-- TAB: VENDEDORES E METAS -->
+        <section id="tab-vendedores" class="tab-panel hidden space-y-6">
+          <div class="admin-only rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-base font-bold text-slate-900">Adicionar / Atualizar Vendedor e Meta (Base)</h3>
+            <form id="vendedor-form" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+              <input type="hidden" id="vend-edit-id" />
+              <input id="vend-nome" type="text" required placeholder="Nome do vendedor" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <input id="vend-meta" type="number" step="0.01" min="0" required placeholder="Meta mensal (R$)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <input id="vend-vendido" type="number" step="0.01" min="0" placeholder="Vendido base (R$)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <input id="vend-entregue" type="number" step="0.01" min="0" placeholder="Entregue base (R$)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <input id="vend-cancelado" type="number" step="0.01" min="0" placeholder="Cancelado base (R$)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 sm:col-span-2 lg:col-span-5">Salvar Vendedor</button>
+            </form>
+          </div>
+
+          <div class="team-notice rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+            Modo Equipe ativo: visualização liberada. Apenas o <strong>Admin</strong> pode cadastrar, editar ou excluir vendedores e metas.
+          </div>
+
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-900 text-xs uppercase text-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Vendedor</th>
+                    <th class="px-4 py-3 text-right">Meta Mensal</th>
+                    <th class="px-4 py-3 text-right">Vendido</th>
+                    <th class="px-4 py-3 text-right">Entregue</th>
+                    <th class="px-4 py-3 text-right">Cancelado</th>
+                    <th class="px-4 py-3 text-right">Pendente</th>
+                    <th class="px-4 py-3 text-right">% Meta</th>
+                    <th class="admin-only px-4 py-3 text-center">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="vendedores-tbody" class="divide-y divide-slate-100"></tbody>
+                <tfoot id="vendedores-tfoot" class="bg-slate-50 font-bold text-slate-900"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: PEDIDOS -->
+        <section id="tab-pedidos" class="tab-panel hidden space-y-6">
+
+          <div id="pedido-form-card" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 id="pedido-form-title" class="text-base font-bold text-slate-900">Registrar Pedido</h3>
+                <p class="mt-0.5 text-xs text-slate-500">Adicione ou edite itens do pedido. Digite o nome do produto para buscar e preencher o código automaticamente.</p>
+              </div>
+              <button type="button" id="cancel-edit-pedido-btn" class="hidden rounded-xl border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+                Cancelar Edição
+              </button>
+            </div>
+
+            <div id="editing-banner" class="mt-3 hidden rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2 text-xs font-semibold text-amber-800">
+              Editando pedido — altere os campos ou itens abaixo e clique em "Salvar Alterações do Pedido".
+            </div>
+
+            <form id="pedido-form" class="mt-4 space-y-4">
+              <input type="hidden" id="ped-edit-id" />
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <input id="ped-chamado" type="text" required placeholder="Nº Chamado / Pedido" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="ped-data" type="date" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="ped-pn" type="text" placeholder="Código PN (ex: CF19670)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="ped-cliente" type="text" required placeholder="Empresa / Cliente" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="ped-uf" type="text" maxlength="2" placeholder="UF (ex: SP)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm uppercase focus:border-red-500 focus:outline-none" />
+                <select id="ped-vendedor" required class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none"></select>
+                <select id="ped-status" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none">
+                  <option value="AGENDAMENTO">AGENDAMENTO</option>
+                  <option value="AGUARDANDO DT">AGUARDANDO DT</option>
+                  <option value="FATURADO">FATURADO</option>
+                  <option value="ENTREGUE">ENTREGUE</option>
+                  <option value="CANCELADO">CANCELADO</option>
+                </select>
+                <input id="ped-mes" type="text" value="12/2026" placeholder="Mês/Ano Entrega" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="ped-peso" type="number" step="1" min="0" placeholder="Peso estimado (kg)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="ped-quantitativo" type="number" step="1" min="0" readonly title="Atualizado automaticamente pela soma das quantidades unitárias dos itens" placeholder="Quantitativo (auto)" class="rounded-xl border border-slate-200 bg-slate-100 px-3 py-2 text-sm font-semibold text-slate-700 focus:outline-none" />
+                <label class="flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700">
+                  <input id="ped-la" type="checkbox" class="h-4 w-4 rounded border-slate-300 text-red-600 focus:ring-red-500" />
+                  Contém Lã (Carreta Sider)
+                </label>
+                <div id="ped-veiculo-preview" class="flex items-center justify-center rounded-xl bg-slate-100 px-3 py-2 text-xs font-bold text-slate-700">
+                  Veículo: Truck
+                </div>
+              </div>
+
+              <!-- Sub-form de Itens -->
+              <div class="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <p class="text-xs font-bold uppercase tracking-wide text-slate-700">Itens do Pedido</p>
+                  <button type="button" id="toggle-quick-items-btn" class="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100">
+                    Preencher rapidamente
+                  </button>
+                </div>
+
+                <!-- Painel Preencher rapidamente (Composição da Carga) -->
+                <div id="quick-items-panel" class="hidden rounded-xl border border-slate-300 bg-white p-3.5 space-y-2.5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <p class="text-xs font-semibold text-slate-700">Cole a composição da carga com a <strong>quantidade no início</strong> (o valor será multiplicado pela quantidade):</p>
+                    <button type="button" id="fill-quick-items-example-btn" class="rounded-lg border border-slate-200 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
+                      Exemplo
+                    </button>
+                  </div>
+                  <textarea id="quick-items-text" rows="4" placeholder="Ex:&#10;60 | DW00057 | PLACA ST 12,5MM - 1.80M - PLACO | placas | R$ 368,50&#10;30 | FS00018 | GLASROC - PLACA 12.5 1.20 X 2.40 | glasroc | R$ 266,47&#10;20x | DW00078 | MASSA DRYWALL 25KG PLACOMIX - PLACO | R$ 92,50" class="w-full rounded-xl border border-slate-200 p-2.5 text-xs font-mono focus:border-red-500 focus:outline-none"></textarea>
+                  <div class="flex flex-wrap items-center justify-end gap-2">
+                    <button type="button" id="clear-quick-items-btn" class="rounded-lg border border-slate-200 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-50">Limpar</button>
+                    <button type="button" id="apply-quick-items-btn" class="rounded-lg bg-red-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-red-700">Preencher Itens</button>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-12">
+                  <input id="item-codigo" type="text" placeholder="Código (auto)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none lg:col-span-2" />
+                  <input id="item-nome" list="pal-produtos-list" type="text" placeholder="Buscar produto ao digitar..." class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none lg:col-span-4" />
+                  <datalist id="pal-produtos-list"></datalist>
+                  <input id="item-qtd" type="number" step="1" min="0" placeholder="Qtd. unit." class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none lg:col-span-1" />
+                  <select id="item-categoria" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none lg:col-span-2">
+                    <option value="placas">Placas (0,50%)</option>
+                    <option value="aco">Aço (1,00%)</option>
+                    <option value="glasroc">Glasroc (0,75%)</option>
+                    <option value="complementos">Complementos (0,75%)</option>
+                  </select>
+                  <input id="item-valor" type="number" step="0.01" min="0" placeholder="Valor (R$)" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none lg:col-span-2" />
+                  <button type="button" id="add-item-btn" class="rounded-xl bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-800 lg:col-span-1">+ Item</button>
+                </div>
+
+                <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                  <table class="w-full text-left text-xs">
+                    <thead class="bg-slate-100 uppercase text-slate-600">
+                      <tr>
+                        <th class="px-3 py-2">Código</th>
+                        <th class="px-3 py-2">Produto</th>
+                        <th class="px-3 py-2 text-right">Qtd. Unit.</th>
+                        <th class="px-3 py-2">Categoria</th>
+                        <th class="px-3 py-2 text-right">Valor</th>
+                        <th class="px-3 py-2 text-right">Comissão Prev.</th>
+                        <th class="px-3 py-2 text-center">Ações</th>
+                      </tr>
+                    </thead>
+                    <tbody id="draft-itens-tbody" class="divide-y divide-slate-100"></tbody>
+                    <tfoot id="draft-itens-tfoot" class="bg-slate-50 font-bold text-slate-800"></tfoot>
+                  </table>
+                </div>
+              </div>
+
+              <button id="ped-submit-btn" type="submit" class="w-full rounded-xl bg-red-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-red-700">Salvar Pedido Completo</button>
+            </form>
+          </div>
+
+          <div class="flex flex-col gap-3 sm:flex-row">
+            <input id="pedido-search" type="text" placeholder="Buscar por chamado, cliente ou código PN..." class="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none" />
+            <select id="pedido-filter-vendedor" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none"></select>
+            <select id="pedido-filter-status" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none">
+              <option value="">Todos os status</option>
+              <option value="AGENDAMENTO">AGENDAMENTO</option>
+              <option value="AGUARDANDO DT">AGUARDANDO DT</option>
+              <option value="FATURADO">FATURADO</option>
+              <option value="ENTREGUE">ENTREGUE</option>
+              <option value="CANCELADO">CANCELADO</option>
+            </select>
+          </div>
+
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-900 text-xs uppercase text-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Chamado</th>
+                    <th class="px-4 py-3">Cliente</th>
+                    <th class="px-4 py-3">UF</th>
+                    <th class="px-4 py-3">Vendedor</th>
+                    <th class="px-4 py-3 text-center">Itens</th>
+                    <th class="px-4 py-3 text-right">Qtd.</th>
+                    <th class="px-4 py-3 text-right">Valor Total</th>
+                    <th class="px-4 py-3">Veículo</th>
+                    <th class="px-4 py-3">Status</th>
+                    <th class="px-4 py-3 text-right">Comissão</th>
+                    <th class="px-4 py-3 text-center">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="pedidos-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: COMISSÕES -->
+        <section id="tab-comissoes" class="tab-panel hidden space-y-6">
+          <div class="team-notice rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+            Modo Equipe ativo: apenas o <strong>Admin</strong> pode marcar comissões como Pago/Pendente.
+          </div>
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="border-b border-slate-100 p-5">
+              <h3 class="text-base font-bold text-slate-900">Resumo de Comissões por Categoria (Item a Item)</h3>
+              <p class="text-xs text-slate-500">Calculado sobre itens de pedidos com status <strong>ENTREGUE</strong>: Aço (1,00%) • Placas (0,50%) • Glasroc (0,75%) • Complementos (0,75%).</p>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-900 text-xs uppercase text-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Vendedor</th>
+                    <th class="px-4 py-3 text-right">Aço (1,00%)</th>
+                    <th class="px-4 py-3 text-right">Placas (0,50%)</th>
+                    <th class="px-4 py-3 text-right">Glasroc (0,75%)</th>
+                    <th class="px-4 py-3 text-right">Compl. (0,75%)</th>
+                    <th class="px-4 py-3 text-right">Total Comissão</th>
+                    <th class="px-4 py-3 text-center">Pagamento</th>
+                  </tr>
+                </thead>
+                <tbody id="comissoes-tbody" class="divide-y divide-slate-100"></tbody>
+                <tfoot id="comissoes-tfoot" class="bg-slate-50 font-bold text-slate-900"></tfoot>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: PALETIZAÇÃO -->
+        <section id="tab-paletizacao" class="tab-panel hidden space-y-6">
+          <div class="admin-only rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-base font-bold text-slate-900">Adicionar Produto na Paletização</h3>
+            <form id="pal-form" class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
+              <input id="pal-codigo" type="text" required placeholder="Código (ex: DW00034)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <input id="pal-produto" type="text" required placeholder="Descrição do produto" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none lg:col-span-2" />
+              <select id="pal-cat" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none">
+                <option value="Drywall">Drywall</option>
+                <option value="Glasroc">Glasroc</option>
+                <option value="Cimentícia">Cimentícia</option>
+                <option value="Massas">Massas</option>
+                <option value="LSF">LSF</option>
+                <option value="Lã">Lã</option>
+                <option value="Acessórios">Acessórios</option>
+              </select>
+              <input id="pal-qtd" type="number" min="0" placeholder="Qtd/Palete" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <input id="pal-peso" type="number" step="0.01" min="0" placeholder="Peso Unit. (kg)" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 sm:col-span-2 lg:col-span-6">Adicionar Produto</button>
+            </form>
+          </div>
+
+          <div class="team-notice rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-800">
+            Modo Equipe ativo: consulta liberada. Apenas o <strong>Admin</strong> pode cadastrar ou excluir itens de paletização.
+          </div>
+
+          <div class="flex flex-col gap-3 sm:flex-row">
+            <input id="pal-search" type="text" placeholder="Buscar por código ou produto..." class="flex-1 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm focus:border-red-500 focus:outline-none" />
+            <select id="pal-filter-cat" class="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm focus:border-red-500 focus:outline-none">
+              <option value="">Todas as categorias</option>
+              <option value="Drywall">Drywall</option>
+              <option value="Glasroc">Glasroc</option>
+              <option value="Cimentícia">Cimentícia</option>
+              <option value="Massas">Massas</option>
+              <option value="LSF">LSF</option>
+              <option value="Lã">Lã</option>
+              <option value="Acessórios">Acessórios</option>
+            </select>
+          </div>
+
+          <div class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-900 text-xs uppercase text-slate-200">
+                  <tr>
+                    <th class="px-4 py-3">Código</th>
+                    <th class="px-4 py-3">Produto</th>
+                    <th class="px-4 py-3">Categoria</th>
+                    <th class="px-4 py-3 text-right">Qtd/Palete</th>
+                    <th class="px-4 py-3 text-right">Peso Unit. (kg)</th>
+                    <th class="px-4 py-3 text-right">Peso Palete (kg)</th>
+                    <th class="admin-only px-4 py-3 text-center">Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="pal-tbody" class="divide-y divide-slate-100"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB: INFO -->
+        <section id="tab-info" class="tab-panel hidden space-y-6">
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-2">
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 class="text-base font-bold text-slate-900">Links do Portal</h3>
+              <form id="link-form" class="admin-only mt-3 flex flex-col gap-2 sm:flex-row">
+                <input id="link-titulo" type="text" required placeholder="Nome do módulo" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="link-url" type="url" required placeholder="https://..." class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700">Salvar</button>
+              </form>
+              <ul id="links-list" class="mt-4 divide-y divide-slate-100 text-sm"></ul>
+            </div>
+
+            <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+              <h3 class="text-base font-bold text-slate-900">Contatos Internos</h3>
+              <form id="contato-form" class="admin-only mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                <input id="contato-setor" type="text" required placeholder="Setor" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="contato-nome" type="text" required placeholder="Responsável" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <input id="contato-tel" type="text" required placeholder="Telefone/WhatsApp" class="rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+                <button type="submit" class="rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 sm:col-span-3">Adicionar Contato</button>
+              </form>
+              <ul id="contatos-list" class="mt-4 divide-y divide-slate-100 text-sm"></ul>
+            </div>
+          </div>
+
+          <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-base font-bold text-slate-900">Anotações Rápidas do Portal</h3>
+            <textarea id="portal-notas" rows="4" placeholder="Anote regras de agendamento, prazos de faturamento, avisos do CD..." class="mt-3 w-full rounded-xl border border-slate-200 p-3 text-sm focus:border-red-500 focus:outline-none"></textarea>
+            <div class="admin-only mt-3 flex justify-end">
+              <button id="save-notas-btn" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Salvar Anotações</button>
+            </div>
+          </div>
+
+          <div class="admin-only rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+            <h3 class="text-base font-bold text-slate-900">Configuração de Senha Admin</h3>
+            <p class="mt-0.5 text-xs text-slate-500">Senha padrão configurada: <code class="rounded bg-slate-100 px-1.5 py-0.5 font-mono">121416@Pt</code></p>
+            <form id="change-pass-form" class="mt-3 flex flex-col gap-2 sm:flex-row sm:max-w-md">
+              <input id="new-admin-pass" type="password" required minlength="4" placeholder="Nova senha (mín. 4 caracteres)" class="flex-1 rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-red-500 focus:outline-none" />
+              <button type="submit" class="rounded-xl bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800">Alterar Senha</button>
+            </form>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'hub_comercial_v6';
+    const DEFAULT_ADMIN_PASS = '121416@Pt';
+
+    const COMISSAO_RATES = {
+      aco: { label: 'Aço', pct: 0.01 },
+      placas: { label: 'Placas', pct: 0.005 },
+      glasroc: { label: 'Glasroc', pct: 0.0075 },
+      complementos: { label: 'Complementos', pct: 0.0075 }
+    };
+
+    const DEFAULT_STATE = {
+      adminPassword: DEFAULT_ADMIN_PASS,
+      vendedores: [
+        { id: 1, nome: 'ELIZIANE', meta: 1900000, vendidoBase: 1395448.78, entregueBase: 703457.58, canceladoBase: 0, pago: false },
+        { id: 2, nome: 'JONATHAS', meta: 900000, vendidoBase: 0, entregueBase: 0, canceladoBase: 0, pago: false },
+        { id: 3, nome: 'PEDRO', meta: 900000, vendidoBase: 252367.12, entregueBase: 0, canceladoBase: 0, pago: false },
+        { id: 4, nome: 'ANTONIO', meta: 800000, vendidoBase: 148188.95, entregueBase: 0, canceladoBase: 0, pago: false },
+        { id: 5, nome: 'WELLINGTON', meta: 800000, vendidoBase: 637448.92, entregueBase: 291754.30, canceladoBase: 0, pago: false },
+        { id: 6, nome: 'THALES', meta: 845603, vendidoBase: 344009.80, entregueBase: 135884.80, canceladoBase: 0, pago: false },
+        { id: 7, nome: 'VITOR', meta: 570000, vendidoBase: 183011.20, entregueBase: 62591.60, canceladoBase: 0, pago: false },
+        { id: 8, nome: 'BREDER', meta: 570000, vendidoBase: 0, entregueBase: 0, canceladoBase: 0, pago: false },
+        { id: 9, nome: 'GESSICA', meta: 0, vendidoBase: 0, entregueBase: 0, canceladoBase: 0, pago: false },
+        { id: 10, nome: 'LETICIA', meta: 0, vendidoBase: 0, entregueBase: 0, canceladoBase: 0, pago: false }
+      ],
+      pedidos: [
+        {
+          id: 101, chamado: '478184', dataAbertura: '2026-12-02', codigoPN: 'CR00789',
+          cliente: 'Ms Plast Comercio de Derivados de Pvc LTDA', uf: 'MS', vendedorId: 8,
+          veiculoManual: 'Carreta', peso: 0, quantitativo: 0, temLa: false,
+          status: 'CANCELADO', mesEntrega: '12/2026',
+          itens: [{ codigo: '-', nome: 'PEDIDO CANCELADO (SEM ABERTURA POR CATEGORIA)', categoria: 'placas', qtdUnit: 0, valor: 73252 }]
+        },
+        {
+          id: 102, chamado: '478205', dataAbertura: '2026-12-02', codigoPN: 'CF33082',
+          cliente: 'Ms Plast Comercio de Derivados de Pvc LTDA', uf: 'MS', vendedorId: 8,
+          veiculoManual: 'Carreta', peso: 0, quantitativo: 0, temLa: false,
+          status: 'CANCELADO', mesEntrega: '12/2026',
+          itens: [{ codigo: '-', nome: 'PEDIDO CANCELADO (SEM ABERTURA POR CATEGORIA)', categoria: 'placas', qtdUnit: 0, valor: 73252 }]
+        },
+        {
+          id: 103, chamado: '478364', dataAbertura: '2026-12-02', codigoPN: 'CF19670',
+          cliente: 'Claudinei dos Santos Gesso', uf: 'SP', vendedorId: 8,
+          veiculoManual: 'Truck', peso: 0, quantitativo: 0, temLa: false,
+          status: 'ENTREGUE', mesEntrega: '12/2026',
+          itens: [
+            { codigo: 'PLACAS', nome: 'Placas (Consolidado da Planilha)', categoria: 'placas', qtdUnit: 0, valor: 23472 },
+            { codigo: 'ACO', nome: 'Aço (Consolidado da Planilha)', categoria: 'aco', qtdUnit: 0, valor: 900 },
+            { codigo: 'GLASROC', nome: 'Glasroc (Consolidado da Planilha)', categoria: 'glasroc', qtdUnit: 0, valor: 12233.40 }
+          ]
+        },
+        {
+          id: 104, chamado: '480459', dataAbertura: '2026-12-07', codigoPN: 'CF19670',
+          cliente: 'CLAUDINEI DOS SANTOS GESSO', uf: 'SP', vendedorId: 8,
+          veiculoManual: 'Truck', peso: 0, quantitativo: 0, temLa: false,
+          status: 'ENTREGUE', mesEntrega: '12/2026',
+          itens: [
+            { codigo: 'PLACAS', nome: 'Placas (Consolidado da Planilha)', categoria: 'placas', qtdUnit: 0, valor: 24522 },
+            { codigo: 'ACO', nome: 'Aço (Consolidado da Planilha)', categoria: 'aco', qtdUnit: 0, valor: 6174 },
+            { codigo: 'GLASROC', nome: 'Glasroc (Consolidado da Planilha)', categoria: 'glasroc', qtdUnit: 0, valor: 6747.28 }
+          ]
+        },
+        {
+          id: 105, chamado: '480882', dataAbertura: '2026-12-08', codigoPN: 'CF19670',
+          cliente: 'CLAUDINEI DOS SANTOS GESSO', uf: 'SP', vendedorId: 8,
+          veiculoManual: 'Truck', peso: 0, quantitativo: 0, temLa: false,
+          status: 'CANCELADO', mesEntrega: '12/2026',
+          itens: [
+            { codigo: 'PLACAS', nome: 'Placas (Consolidado da Planilha)', categoria: 'placas', qtdUnit: 0, valor: 22734 },
+            { codigo: 'ACO', nome: 'Aço (Consolidado da Planilha)', categoria: 'aco', qtdUnit: 0, valor: 5877 },
+            { codigo: 'GLASROC', nome: 'Glasroc (Consolidado da Planilha)', categoria: 'glasroc', qtdUnit: 0, valor: 2828 }
+          ]
+        },
+        {
+          id: 106, chamado: '481942', dataAbertura: '2026-11-12', codigoPN: 'CF14589',
+          cliente: 'Taynara T F dos Santos Materiais de Construcao', uf: 'SP', vendedorId: 8,
+          veiculoManual: 'Truck', peso: 0, quantitativo: 0, temLa: false,
+          status: 'ENTREGUE', mesEntrega: '12/2026',
+          itens: [
+            { codigo: 'PLACAS', nome: 'Placas (Consolidado da Planilha)', categoria: 'placas', qtdUnit: 0, valor: 8442 },
+            { codigo: 'ACO', nome: 'Aço (Consolidado da Planilha)', categoria: 'aco', qtdUnit: 0, valor: 4050 }
+          ]
+        },
+        {
+          id: 107, chamado: '482139', dataAbertura: '2026-12-14', codigoPN: 'CF19670',
+          cliente: 'CLAUDINEI DOS SANTOS GESSO', uf: 'SP', vendedorId: 8,
+          veiculoManual: 'Truck', peso: 0, quantitativo: 0, temLa: false,
+          status: 'AGUARDANDO DT', mesEntrega: '12/2026',
+          itens: [
+            { codigo: 'PLACAS', nome: 'Placas (Consolidado da Planilha)', categoria: 'placas', qtdUnit: 0, valor: 22110 },
+            { codigo: 'GLASROC', nome: 'Glasroc (Consolidado da Planilha)', categoria: 'glasroc', qtdUnit: 0, valor: 7994 },
+            { codigo: 'COMPL', nome: 'Complementos (Consolidado da Planilha)', categoria: 'complementos', qtdUnit: 0, valor: 3117.60 }
+          ]
+        },
+        {
+          id: 108, chamado: '482280', dataAbertura: '2026-12-14', codigoPN: 'CF19670',
+          cliente: 'CLAUDINEI DOS SANTOS GESSO', uf: 'SP', vendedorId: 8,
+          veiculoManual: 'Truck', peso: 0, quantitativo: 0, temLa: false,
+          status: 'AGUARDANDO DT', mesEntrega: '12/2026',
+          itens: [
+            { codigo: 'PLACAS', nome: 'Placas (Consolidado da Planilha)', categoria: 'placas', qtdUnit: 0, valor: 22110 },
+            { codigo: 'ACO', nome: 'Aço (Consolidado da Planilha)', categoria: 'aco', qtdUnit: 0, valor: 1649.40 },
+            { codigo: 'GLASROC', nome: 'Glasroc (Consolidado da Planilha)', categoria: 'glasroc', qtdUnit: 0, valor: 5997 },
+            { codigo: 'COMPL', nome: 'Complementos (Consolidado da Planilha)', categoria: 'complementos', qtdUnit: 0, valor: 5039.10 }
+          ]
+        },
+        {
+          id: 109, chamado: '482642', dataAbertura: '2026-12-15', codigoPN: 'CF14589',
+          cliente: 'Taynara T F dos Santos Materiais de Construcao', uf: 'SP', vendedorId: 8,
+          veiculoManual: 'Truck', peso: 0, quantitativo: 0, temLa: false,
+          status: 'ENTREGUE', mesEntrega: '12/2026',
+          itens: [
+            { codigo: 'PLACAS', nome: 'Placas (Consolidado da Planilha)', categoria: 'placas', qtdUnit: 0, valor: 25194 },
+            { codigo: 'COMPL', nome: 'Complementos (Consolidado da Planilha)', categoria: 'complementos', qtdUnit: 0, valor: 2942.40 }
+          ]
+        }
+      ],
+      paletizacao: [
+        { id: 1, codigo: 'DW00034', produto: 'PLACA PERFORMA ST 12.5 - 1.80M', cat: 'Drywall', qtd: 60, peso: 0 },
+        { id: 2, codigo: 'DW00042', produto: 'PLACA RF 15 - 1.80M - PLACO', cat: 'Drywall', qtd: 50, peso: 0 },
+        { id: 3, codigo: 'DW00046', produto: 'PLACA RU 12,5MM - 1.80M - PLACO', cat: 'Drywall', qtd: 60, peso: 0 },
+        { id: 4, codigo: 'DW00048', produto: 'PLACA RU 13 - 2.40M - PLACO', cat: 'Drywall', qtd: 60, peso: 0 },
+        { id: 5, codigo: 'DW00057', produto: 'PLACA ST 12,5MM - 1.80M - PLACO', cat: 'Drywall', qtd: 60, peso: 0 },
+        { id: 6, codigo: 'DW00098', produto: 'PLACA PERFORMA RU 13 - 1,80M - PLACO', cat: 'Drywall', qtd: 60, peso: 0 },
+        { id: 7, codigo: 'DW00106', produto: 'PLACA CIMENTICIA BQ 6MM - 1,20X2,40M - ETERNIT', cat: 'Cimentícia', qtd: 70, peso: 0 },
+        { id: 8, codigo: 'DW00107', produto: 'PLACA CIMENTICIA BQ 8MM - 1,20X2,40M - ETERNIT', cat: 'Cimentícia', qtd: 60, peso: 0 },
+        { id: 9, codigo: 'FS00018', produto: 'GLASROC - PLACA 12.5 1.20 X 2.40', cat: 'Glasroc', qtd: 30, peso: 0 },
+        { id: 10, codigo: 'FS00036', produto: 'PLACA CIMENTICIA BQ 10MM - 1.20X2.40M - BRASILIT', cat: 'Cimentícia', qtd: 50, peso: 0 },
+        { id: 11, codigo: 'FS00039', produto: 'PLACA CIMENTICIA 12MM - 1.20X2.40 M BRASILIT BQ', cat: 'Cimentícia', qtd: 40, peso: 0 },
+        { id: 12, codigo: 'FS00042', produto: 'PLACA CIMENTICIA BQ 6MM - 1.20X2.40M - BRASILIT', cat: 'Cimentícia', qtd: 70, peso: 0 },
+        { id: 13, codigo: 'FS00044', produto: 'PLACA CIMENTICIA BQ 8MM - 1.20X2.40M - BRASILIT', cat: 'Cimentícia', qtd: 60, peso: 0 },
+        { id: 14, codigo: 'FS00074', produto: 'PLACA CIMENTICIA AQUAROC 8MM - 1,20X2,40M - BRASILIT', cat: 'Cimentícia', qtd: 60, peso: 0 },
+        { id: 15, codigo: 'DW00024', produto: 'MASSA DRYWALL 6KG PLACOMIX - PLACO', cat: 'Massas', qtd: 0, peso: 6 },
+        { id: 16, codigo: 'DW00079', produto: 'MASSA DRYWALL 15KG PLACOMIX - PLACO', cat: 'Massas', qtd: 0, peso: 15 },
+        { id: 17, codigo: 'DW00078', produto: 'MASSA DRYWALL 25KG PLACOMIX - PLACO', cat: 'Massas', qtd: 0, peso: 25 },
+        { id: 18, codigo: 'FS00061', produto: 'GLASROC - MASSA BASECOAT GRX - 20KG - PLACO', cat: 'Massas', qtd: 0, peso: 20 },
+        { id: 19, codigo: 'IR00013', produto: 'LA DE VIDRO WF 50MM 15M² - ISOVER', cat: 'Lã', qtd: 0, peso: 0 }
+      ],
+      portal: {
+        links: [
+          { id: 1, titulo: 'Planilha de Paletização (Sheets)', url: 'https://docs.google.com/spreadsheets/d/1uI3NKbUtkNsFmVRIYWoHtd3W4jkgFNdBra93Qdn4tGY/edit' },
+          { id: 2, titulo: 'Guia no Google Docs', url: 'https://docs.google.com/document/d/1VcuHmBeJxI-5LUuoQqZxig-PVZsWLoCbOuccY0put6Q/edit' }
+        ],
+        contatos: [
+          { id: 1, setor: 'Expedição / CD', nome: 'A definir', tel: '-' },
+          { id: 2, setor: 'Logística / Frete', nome: 'A definir', tel: '-' }
+        ],
+        notas: 'Regra de frota: Truck até 14.000 kg (10 paletes). Carreta até 32.000 kg (20 paletes). Pedidos com qualquer item de Lã exigem Carreta Sider.'
+      }
+    };
+
+    let state = loadState();
+    let draftItens = [];
+    let isAdmin = false;
+    let confirmCallback = null;
+
+    function loadState() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (!parsed.adminPassword || parsed.adminPassword === '1234') {
+            parsed.adminPassword = DEFAULT_ADMIN_PASS;
+          }
+          return parsed;
+        }
+      } catch (e) {}
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    function requireAdmin() {
+      if (!isAdmin) { showToast('Ação restrita ao Admin.'); return false; }
+      return true;
+    }
+
+    const escapeHtml = (str) => String(str ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+    const fmtBRL = (v) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(v) || 0);
+    const fmtNum = (v) => new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(Number(v) || 0);
+    const fmtPct = (v) => `${(Number(v) || 0).toFixed(2).replace('.', ',')}%`;
+
+    function getPedidoValor(p) {
+      return (p.itens || []).reduce((s, it) => s + (Number(it.valor) || 0), 0);
+    }
+
+    function getPedidoQtd(p) {
+      return (p.itens || []).reduce((s, it) => s + (Number(it.qtdUnit) || 0), 0);
+    }
+
+    function getPedidoComissao(p) {
+      if (p.status !== 'ENTREGUE') return 0;
+      return (p.itens || []).reduce((s, it) => {
+        const rate = (COMISSAO_RATES[it.categoria] || COMISSAO_RATES.placas).pct;
+        return s + (Number(it.valor) || 0) * rate;
+      }, 0);
+    }
+
+    function calcVeiculo(peso, quantitativo, temLa, veiculoManual) {
+      if (veiculoManual && !peso && !quantitativo && !temLa) return veiculoManual;
+      const p = Number(peso) || 0;
+      const excedeCarreta = p > 32000;
+      const excedeTruck = p > 14000;
+      if (temLa) return excedeCarreta ? 'Carreta Sider + Extra' : 'Carreta Sider';
+      if (excedeCarreta) return 'Dividir Carga (>32t)';
+      if (excedeTruck) return 'Carreta';
+      return 'Truck';
+    }
+
+    function getVendedorNome(id) {
+      const v = state.vendedores.find(x => x.id === Number(id));
+      return v ? v.nome : 'Removido';
+    }
+
+    function getVendedorTotais(v) {
+      const meusPedidos = state.pedidos.filter(p => Number(p.vendedorId) === Number(v.id));
+      const pedValido = meusPedidos.filter(p => p.status !== 'CANCELADO').reduce((s, p) => s + getPedidoValor(p), 0);
+      const pedEntregue = meusPedidos.filter(p => p.status === 'ENTREGUE').reduce((s, p) => s + getPedidoValor(p), 0);
+      const pedCancelado = meusPedidos.filter(p => p.status === 'CANCELADO').reduce((s, p) => s + getPedidoValor(p), 0);
+
+      const vendido = (Number(v.vendidoBase) || 0) + pedValido;
+      const entregue = (Number(v.entregueBase) || 0) + pedEntregue;
+      const cancelado = (Number(v.canceladoBase) || 0) + pedCancelado;
+      const pendente = Math.max(0, vendido - entregue);
+      const pct = v.meta > 0 ? (entregue / v.meta) * 100 : 0;
+
+      return { vendido, entregue, cancelado, pendente, pct };
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      const m = document.getElementById('toast-msg');
+      if (!t || !m) return;
+      m.textContent = msg;
+      t.classList.remove('hidden');
+      t.classList.add('flex');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.classList.add('hidden'); t.classList.remove('flex'); }, 2600);
+    }
+
+    function openConfirm(text, onOk) {
+      document.getElementById('confirm-text').textContent = text;
+      confirmCallback = onOk;
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    function closeConfirm() {
+      const modal = document.getElementById('confirm-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      confirmCallback = null;
+    }
+    document.getElementById('confirm-cancel')?.addEventListener('click', closeConfirm);
+    document.getElementById('confirm-ok')?.addEventListener('click', () => { if (confirmCallback) confirmCallback(); closeConfirm(); });
+
+    // Admin UI
+    function applyRoleUI() {
+      const btn = document.getElementById('role-toggle-btn');
+      const dot = document.getElementById('role-dot');
+      const label = document.getElementById('role-label');
+      if (isAdmin) {
+        btn.className = 'inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700 transition hover:bg-emerald-100';
+        dot.className = 'h-2 w-2 rounded-full bg-emerald-500';
+        label.textContent = 'Admin (Sair)';
+      } else {
+        btn.className = 'inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200';
+        dot.className = 'h-2 w-2 rounded-full bg-amber-500';
+        label.textContent = 'Modo Equipe (Entrar Admin)';
+      }
+      document.querySelectorAll('.admin-only').forEach(el => el.classList.toggle('hidden', !isAdmin));
+      document.querySelectorAll('.team-notice').forEach(el => el.classList.toggle('hidden', isAdmin));
+      const notasEl = document.getElementById('portal-notas');
+      if (notasEl) { notasEl.readOnly = !isAdmin; notasEl.classList.toggle('bg-slate-50', !isAdmin); }
+    }
+
+    document.getElementById('role-toggle-btn')?.addEventListener('click', () => {
+      if (isAdmin) { isAdmin = false; applyRoleUI(); renderAll(); showToast('Modo Equipe ativado.'); }
+      else {
+        document.getElementById('admin-login-error').classList.add('hidden');
+        document.getElementById('admin-pass-input').value = '';
+        const m = document.getElementById('admin-modal'); m.classList.remove('hidden'); m.classList.add('flex');
+        setTimeout(() => document.getElementById('admin-pass-input').focus(), 50);
+      }
+    });
+    document.getElementById('admin-cancel')?.addEventListener('click', () => {
+      const m = document.getElementById('admin-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+    });
+    document.getElementById('admin-login-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (document.getElementById('admin-pass-input').value === state.adminPassword) {
+        isAdmin = true;
+        const m = document.getElementById('admin-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+        applyRoleUI(); renderAll(); showToast('Modo Admin ativado!');
+      } else {
+        document.getElementById('admin-login-error').classList.remove('hidden');
+      }
+    });
+    document.getElementById('change-pass-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!requireAdmin()) return;
+      const np = document.getElementById('new-admin-pass').value.trim();
+      if (np.length < 4) return;
+      state.adminPassword = np; saveState(); e.target.reset(); showToast('Senha alterada!');
+    });
+
+    // Items Modal
+    window.openItensModal = (pedidoId) => {
+      const p = state.pedidos.find(x => x.id === pedidoId);
+      if (!p) return;
+      document.getElementById('itens-modal-title').textContent = `Pedido #${p.chamado} — ${p.cliente}`;
+      document.getElementById('itens-modal-sub').textContent = `Vendedor: ${getVendedorNome(p.vendedorId)} • Status: ${p.status} • PN: ${p.codigoPN || '-'}`;
+      let totalQtd = 0, totalVal = 0, totalCom = 0;
+      document.getElementById('itens-modal-tbody').innerHTML = (p.itens || []).map(it => {
+        const info = COMISSAO_RATES[it.categoria] || COMISSAO_RATES.placas;
+        const qtd = Number(it.qtdUnit) || 0;
+        const com = p.status === 'ENTREGUE' ? (Number(it.valor) || 0) * info.pct : 0;
+        totalQtd += qtd;
+        totalVal += Number(it.valor) || 0;
+        totalCom += com;
+        return `
+          <tr>
+            <td class="px-3 py-2 font-mono text-xs">${escapeHtml(it.codigo)}</td>
+            <td class="px-3 py-2">${escapeHtml(it.nome)}</td>
+            <td class="px-3 py-2 text-xs">${info.label} (${fmtPct(info.pct * 100)})</td>
+            <td class="px-3 py-2 text-right">${qtd}</td>
+            <td class="px-3 py-2 text-right font-medium">${fmtBRL(it.valor)}</td>
+            <td class="px-3 py-2 text-right font-semibold text-emerald-700">${fmtBRL(com)}</td>
+          </tr>
+        `;
+      }).join('');
+      document.getElementById('itens-modal-tfoot').innerHTML = `
+        <tr>
+          <td colspan="3" class="px-3 py-2">TOTAL</td>
+          <td class="px-3 py-2 text-right">${totalQtd}</td>
+          <td class="px-3 py-2 text-right">${fmtBRL(totalVal)}</td>
+          <td class="px-3 py-2 text-right text-red-600">${fmtBRL(totalCom)}</td>
+        </tr>
+      `;
+      const m = document.getElementById('itens-modal');
+      m.classList.remove('hidden'); m.classList.add('flex');
+    };
+    document.getElementById('itens-modal-close')?.addEventListener('click', () => {
+      const m = document.getElementById('itens-modal'); m.classList.add('hidden'); m.classList.remove('flex');
+    });
+
+    // Busca ao digitar no Nome do Produto -> preenche Código e Categoria automaticamente
+    function mapCatFromPaletizacao(cat) {
+      if (cat === 'Glasroc') return 'glasroc';
+      if (cat === 'Drywall' || cat === 'Cimentícia') return 'placas';
+      if (cat === 'LSF') return 'aco';
+      return 'complementos';
+    }
+
+    function syncProdutoByNome() {
+      const nomeInput = document.getElementById('item-nome');
+      const codigoInput = document.getElementById('item-codigo');
+      const catSelect = document.getElementById('item-categoria');
+      if (!nomeInput || !codigoInput) return;
+
+      const typed = nomeInput.value.trim().toUpperCase();
+      if (!typed) return;
+
+      let found = state.paletizacao.find(x => x.produto.toUpperCase() === typed);
+      if (!found && typed.length >= 4) {
+        const matches = state.paletizacao.filter(x => x.produto.toUpperCase().includes(typed));
+        if (matches.length === 1) found = matches[0];
+      }
+      if (found) {
+        codigoInput.value = found.codigo;
+        if (catSelect) catSelect.value = mapCatFromPaletizacao(found.cat);
+      }
+    }
+
+    document.getElementById('item-nome')?.addEventListener('input', syncProdutoByNome);
+    document.getElementById('item-nome')?.addEventListener('change', syncProdutoByNome);
+
+    // Preencher rapidamente — Composição da Carga (quantidade no início * valor unitário)
+    function parseBRLNumber(raw) {
+      const cleaned = String(raw || '')
+        .replace(/R\$/gi, '')
+        .replace(/\s+/g, '')
+        .replace(/\.(?=\d{3}(?:,|$))/g, '')
+        .replace(',', '.');
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? n : 0;
+    }
+
+    function inferCategoria(text) {
+      const t = String(text || '').toLowerCase();
+      if (t.includes('glasroc') || t.includes('basecoat')) return 'glasroc';
+      if (t.includes('aço') || t.includes('aco') || t.includes('perfil') || t.includes('montante') || t.includes('guia') || t.includes('lsf')) return 'aco';
+      if (t.includes('placa') || t.includes('st ') || t.includes('ru ') || t.includes('rf ') || t.includes('cimenticia') || t.includes('cimentícia')) return 'placas';
+      return 'complementos';
+    }
+
+    document.getElementById('toggle-quick-items-btn')?.addEventListener('click', () => {
+      const panel = document.getElementById('quick-items-panel');
+      panel.classList.toggle('hidden');
+      if (!panel.classList.contains('hidden')) {
+        document.getElementById('quick-items-text')?.focus();
+      }
+    });
+
+    document.getElementById('fill-quick-items-example-btn')?.addEventListener('click', () => {
+      document.getElementById('quick-items-text').value =
+`60 | DW00057 | PLACA ST 12,5MM - 1.80M - PLACO | placas | R$ 368,50
+30 | FS00018 | GLASROC - PLACA 12.5 1.20 X 2.40 | glasroc | R$ 266,47
+20x | DW00078 | MASSA DRYWALL 25KG PLACOMIX - PLACO | R$ 92,50`;
+    });
+
+    document.getElementById('clear-quick-items-btn')?.addEventListener('click', () => {
+      document.getElementById('quick-items-text').value = '';
+    });
+
+    document.getElementById('apply-quick-items-btn')?.addEventListener('click', () => {
+      const raw = (document.getElementById('quick-items-text')?.value || '').trim();
+      if (!raw) { showToast('Cole a composição da carga primeiro.'); return; }
+
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const added = [];
+
+      lines.forEach(line => {
+        const isTotalExplicit = /\b(total|subtotal|vl\.?\s*total)\b/i.test(line);
+
+        // 1) Quantidade no início da linha (ex: "60 | DW00057 | ...", "60x PLACA...", "60 - PLACA...")
+        let qtdUnit = 0;
+        let workingLine = line;
+        const startQtdMatch = workingLine.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|\||;|\t|-|–|—|\s+(?=[A-Za-zÀ-ÿ]))/i);
+        if (startQtdMatch) {
+          qtdUnit = Number(startQtdMatch[1].replace(',', '.')) || 0;
+          workingLine = workingLine.slice(startQtdMatch[0].length).trim();
+        }
+
+        // Remove trecho de valor da linha para evitar confundir preço com quantidade
+        const lineWithoutPrice = workingLine.replace(/R\$\s*[\d.,]+/gi, ' ');
+
+        // Fallback caso não exista quantidade no início
+        if (!qtdUnit) {
+          const qtdMatch = lineWithoutPrice.match(/(?:qtd|qtde|un|unidade|unidades|peças|pecas)[^\d]*(\d+(?:[.,]\d+)?)/i);
+          if (qtdMatch) qtdUnit = Number(qtdMatch[1].replace(',', '.')) || 0;
+        }
+
+        const valorMatch = line.match(/R\$\s*([\d.,]+)/i) || line.match(/([\d.]+,\d{2})(?!.*[\d.]+,\d{2})/);
+        const valorInformado = valorMatch ? parseBRLNumber(valorMatch[1]) : 0;
+
+        const parts = workingLine.split(/[|;\t]/).map(s => s.trim()).filter(Boolean);
+        let codigo = '';
+        let nome = workingLine;
+        let categoria = inferCategoria(workingLine);
+
+        if (parts.length >= 2) {
+          const maybeCode = parts[0].toUpperCase();
+          if (/^[A-Z0-9_-]{3,15}$/.test(maybeCode)) {
+            codigo = maybeCode;
+            nome = parts[1];
+          } else {
+            nome = parts[0];
+          }
+        }
+
+        const catMatch = lineWithoutPrice.match(/\b(placas|aco|aço|glasroc|complementos|compl)\b/i);
+        if (catMatch) {
+          const c = catMatch[1].toLowerCase();
+          if (c === 'aço' || c === 'aco') categoria = 'aco';
+          else if (c === 'placas') categoria = 'placas';
+          else if (c === 'glasroc') categoria = 'glasroc';
+          else categoria = 'complementos';
+        }
+
+        const palMatch = state.paletizacao.find(x =>
+          (codigo && x.codigo.toUpperCase() === codigo) ||
+          x.produto.toUpperCase().includes(nome.toUpperCase().slice(0, 18))
+        );
+        if (palMatch) {
+          if (!codigo) codigo = palMatch.codigo;
+          if (!catMatch) categoria = mapCatFromPaletizacao(palMatch.cat);
+        }
+
+        // 2) Multiplica quantidade inicial pelo valor unitário (salvo se explicitamente marcado como total)
+        const valor = (qtdUnit > 0 && !isTotalExplicit)
+          ? qtdUnit * valorInformado
+          : valorInformado;
+
+        if (valor > 0) {
+          added.push({
+            codigo: codigo || '-',
+            nome: nome.replace(/R\$\s*[\d.,]+/gi, '').trim() || codigo || 'Item',
+            qtdUnit,
+            categoria,
+            valor
+          });
+        }
+      });
+
+      if (!added.length) {
+        showToast('Não foi possível identificar itens com valor válido.');
+        return;
+      }
+
+      draftItens = draftItens.concat(added);
+      renderDraftItens();
+      showToast(`${added.length} item(ns) adicionado(s) com qtd × valor calculado.`);
+    });
+
+    function syncQuantitativoFromDraft() {
+      const quantEl = document.getElementById('ped-quantitativo');
+      if (!quantEl) return;
+      const totalQtd = draftItens.reduce((s, it) => s + (Number(it.qtdUnit) || 0), 0);
+      quantEl.value = totalQtd;
+      updateVeiculoPreview();
+    }
+
+    // Draft Items (Pedidos form)
+    function renderDraftItens() {
+      const tbody = document.getElementById('draft-itens-tbody');
+      const tfoot = document.getElementById('draft-itens-tfoot');
+      let tQtd = 0, tVal = 0, tCom = 0;
+      tbody.innerHTML = draftItens.length ? draftItens.map((it, idx) => {
+        const info = COMISSAO_RATES[it.categoria] || COMISSAO_RATES.placas;
+        const qtd = Number(it.qtdUnit) || 0;
+        const com = (Number(it.valor) || 0) * info.pct;
+        tQtd += qtd;
+        tVal += Number(it.valor) || 0;
+        tCom += com;
+        return `
+          <tr>
+            <td class="px-3 py-2 font-mono">${escapeHtml(it.codigo)}</td>
+            <td class="px-3 py-2">${escapeHtml(it.nome)}</td>
+            <td class="px-3 py-2 text-right">${qtd}</td>
+            <td class="px-3 py-2">${info.label} (${fmtPct(info.pct * 100)})</td>
+            <td class="px-3 py-2 text-right font-medium">${fmtBRL(it.valor)}</td>
+            <td class="px-3 py-2 text-right text-emerald-700">${fmtBRL(com)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">
+              <button type="button" onclick="editDraftItem(${idx})" class="mr-2 font-semibold text-slate-700 hover:text-red-600">Editar</button>
+              <button type="button" onclick="removeDraftItem(${idx})" class="text-rose-600 hover:underline">Remover</button>
+            </td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="7" class="px-3 py-3 text-center text-slate-400">Nenhum item adicionado ainda.</td></tr>`;
+
+      tfoot.innerHTML = draftItens.length ? `
+        <tr>
+          <td colspan="2" class="px-3 py-2">TOTAL DO PEDIDO</td>
+          <td class="px-3 py-2 text-right">${tQtd}</td>
+          <td></td>
+          <td class="px-3 py-2 text-right">${fmtBRL(tVal)}</td>
+          <td class="px-3 py-2 text-right text-red-600">${fmtBRL(tCom)}</td>
+          <td></td>
+        </tr>
+      ` : '';
+
+      syncQuantitativoFromDraft();
+    }
+
+    window.editDraftItem = (idx) => {
+      const it = draftItens[idx];
+      if (!it) return;
+      document.getElementById('item-codigo').value = it.codigo === '-' ? '' : it.codigo;
+      document.getElementById('item-nome').value = it.nome;
+      document.getElementById('item-qtd').value = it.qtdUnit || 0;
+      document.getElementById('item-categoria').value = it.categoria;
+      document.getElementById('item-valor').value = it.valor;
+      draftItens.splice(idx, 1);
+      renderDraftItens();
+      document.getElementById('item-nome').focus();
+    };
+
+    window.removeDraftItem = (idx) => { draftItens.splice(idx, 1); renderDraftItens(); };
+
+    document.getElementById('add-item-btn')?.addEventListener('click', () => {
+      const codigo = document.getElementById('item-codigo').value.trim().toUpperCase() || '-';
+      const nome = document.getElementById('item-nome').value.trim();
+      const qtdUnit = Number(document.getElementById('item-qtd').value) || 0;
+      const categoria = document.getElementById('item-categoria').value;
+      const valor = Number(document.getElementById('item-valor').value) || 0;
+      if (!nome || valor <= 0) { showToast('Informe o nome do produto e um valor maior que zero.'); return; }
+      draftItens.push({ codigo, nome, qtdUnit, categoria, valor });
+      document.getElementById('item-codigo').value = '';
+      document.getElementById('item-nome').value = '';
+      document.getElementById('item-qtd').value = '';
+      document.getElementById('item-valor').value = '';
+      renderDraftItens();
+      document.getElementById('item-nome').focus();
+    });
+
+    function resetPedidoForm() {
+      draftItens = [];
+      document.getElementById('pedido-form').reset();
+      document.getElementById('ped-edit-id').value = '';
+      document.getElementById('ped-mes').value = '12/2026';
+      document.getElementById('pedido-form-title').textContent = 'Registrar Pedido';
+      document.getElementById('ped-submit-btn').textContent = 'Salvar Pedido Completo';
+      document.getElementById('cancel-edit-pedido-btn').classList.add('hidden');
+      document.getElementById('editing-banner').classList.add('hidden');
+      renderDraftItens();
+    }
+
+    document.getElementById('cancel-edit-pedido-btn')?.addEventListener('click', resetPedidoForm);
+
+    window.editPedido = (id) => {
+      const p = state.pedidos.find(x => x.id === id);
+      if (!p) return;
+      document.getElementById('ped-edit-id').value = p.id;
+      document.getElementById('ped-chamado').value = p.chamado || '';
+      document.getElementById('ped-data').value = p.dataAbertura || '';
+      document.getElementById('ped-pn').value = p.codigoPN || '';
+      document.getElementById('ped-cliente').value = p.cliente || '';
+      document.getElementById('ped-uf').value = p.uf || '';
+      document.getElementById('ped-vendedor').value = p.vendedorId;
+      document.getElementById('ped-status').value = p.status;
+      document.getElementById('ped-mes').value = p.mesEntrega || '12/2026';
+      document.getElementById('ped-peso').value = p.peso || 0;
+      document.getElementById('ped-la').checked = !!p.temLa;
+      draftItens = (p.itens || []).map(it => ({ ...it }));
+      document.getElementById('pedido-form-title').textContent = `Editando Pedido #${p.chamado}`;
+      document.getElementById('ped-submit-btn').textContent = 'Salvar Alterações do Pedido';
+      document.getElementById('cancel-edit-pedido-btn').classList.remove('hidden');
+      document.getElementById('editing-banner').classList.remove('hidden');
+      renderDraftItens();
+      document.getElementById('pedido-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+
+    // Navigation
+    const pageTitles = {
+      dashboard: 'Visão Geral',
+      vendedores: 'Vendedores e Metas',
+      pedidos: 'Pedidos (por Item)',
+      comissoes: 'Comissões',
+      paletizacao: 'Paletização',
+      info: 'Informações do Portal'
+    };
+
+    document.querySelectorAll('.tab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+        document.getElementById(`tab-${tab}`)?.classList.remove('hidden');
+        document.getElementById('page-title').textContent = pageTitles[tab] || 'Hub Comercial';
+        toggleMobileSidebar(false);
+      });
+    });
+
+    function toggleMobileSidebar(show) {
+      document.getElementById('sidebar').classList.toggle('-translate-x-full', !show);
+      document.getElementById('mobile-overlay').classList.toggle('hidden', !show);
+    }
+    document.getElementById('mobile-menu-btn')?.addEventListener('click', () => toggleMobileSidebar(true));
+    document.getElementById('close-sidebar-btn')?.addEventListener('click', () => toggleMobileSidebar(false));
+    document.getElementById('mobile-overlay')?.addEventListener('click', () => toggleMobileSidebar(false));
+
+    // Renders
+    function renderDashboard() {
+      let meta = 0, vendido = 0, entregue = 0, cancelado = 0, pendente = 0;
+      const list = state.vendedores.map(v => {
+        const t = getVendedorTotais(v);
+        meta += Number(v.meta) || 0;
+        vendido += t.vendido; entregue += t.entregue; cancelado += t.cancelado; pendente += t.pendente;
+        return { ...v, ...t };
+      });
+      const pct = meta > 0 ? (entregue / meta) * 100 : 0;
+
+      document.getElementById('kpi-meta').textContent = fmtBRL(meta);
+      document.getElementById('kpi-vendido').textContent = fmtBRL(vendido);
+      document.getElementById('kpi-entregue').textContent = fmtBRL(entregue);
+      document.getElementById('kpi-pct').textContent = fmtPct(pct);
+      document.getElementById('kpi-pendente').textContent = fmtBRL(pendente);
+      document.getElementById('kpi-cancelado').textContent = fmtBRL(cancelado);
+
+      document.getElementById('dashboard-ranking').innerHTML = list.sort((a, b) => b.pct - a.pct).map(v => `
+        <div>
+          <div class="mb-1 flex items-center justify-between text-xs font-semibold">
+            <span class="text-slate-800">${escapeHtml(v.nome)}</span>
+            <span class="text-slate-600">${fmtBRL(v.entregue)} / ${fmtBRL(v.meta)} <span class="ml-1 text-red-600">(${fmtPct(v.pct)})</span></span>
+          </div>
+          <div class="h-2.5 w-full overflow-hidden rounded-full bg-slate-100">
+            <div class="h-full rounded-full bg-red-600 transition-all" style="width:${Math.min(100, Math.max(0, v.pct))}%"></div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderVendedorSelects() {
+      const opts = state.vendedores.map(v => `<option value="${v.id}">${escapeHtml(v.nome)}</option>`).join('');
+      const pedSel = document.getElementById('ped-vendedor');
+      const filSel = document.getElementById('pedido-filter-vendedor');
+      const prevPed = pedSel ? pedSel.value : '';
+      const prevFil = filSel ? filSel.value : '';
+      if (pedSel) { pedSel.innerHTML = opts; if (prevPed) pedSel.value = prevPed; }
+      if (filSel) { filSel.innerHTML = `<option value="">Todos os vendedores</option>${opts}`; filSel.value = prevFil; }
+
+      const dlProd = document.getElementById('pal-produtos-list');
+      if (dlProd) dlProd.innerHTML = state.paletizacao.map(p => `<option value="${escapeHtml(p.produto)}">${escapeHtml(p.codigo)} — ${escapeHtml(p.cat)}</option>`).join('');
+    }
+
+    function renderVendedores() {
+      let tMeta = 0, tVend = 0, tEnt = 0, tCanc = 0, tPend = 0;
+      document.getElementById('vendedores-tbody').innerHTML = state.vendedores.map(v => {
+        const t = getVendedorTotais(v);
+        tMeta += Number(v.meta) || 0; tVend += t.vendido; tEnt += t.entregue; tCanc += t.cancelado; tPend += t.pendente;
+        const acoes = isAdmin
+          ? `<td class="admin-only px-4 py-3 text-center whitespace-nowrap">
+               <button onclick="editVendedor(${v.id})" class="mr-2 text-xs font-semibold text-slate-700 hover:text-red-600">Editar</button>
+               <button onclick="deleteVendedor(${v.id})" class="text-xs font-semibold text-rose-600 hover:underline">Excluir</button>
+             </td>` : '';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(v.nome)}</td>
+            <td class="px-4 py-3 text-right">${fmtBRL(v.meta)}</td>
+            <td class="px-4 py-3 text-right">${fmtBRL(t.vendido)}</td>
+            <td class="px-4 py-3 text-right font-medium text-emerald-700">${fmtBRL(t.entregue)}</td>
+            <td class="px-4 py-3 text-right text-rose-600">${fmtBRL(t.cancelado)}</td>
+            <td class="px-4 py-3 text-right text-amber-700">${fmtBRL(t.pendente)}</td>
+            <td class="px-4 py-3 text-right font-semibold text-red-600">${fmtPct(t.pct)}</td>
+            ${acoes}
+          </tr>
+        `;
+      }).join('');
+      const tPct = tMeta > 0 ? (tEnt / tMeta) * 100 : 0;
+      document.getElementById('vendedores-tfoot').innerHTML = `
+        <tr>
+          <td class="px-4 py-3">TOTAL</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tMeta)}</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tVend)}</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tEnt)}</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tCanc)}</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tPend)}</td>
+          <td class="px-4 py-3 text-right text-red-600">${fmtPct(tPct)}</td>
+          ${isAdmin ? '<td class="admin-only"></td>' : ''}
+        </tr>
+      `;
+    }
+
+    window.editVendedor = (id) => {
+      if (!requireAdmin()) return;
+      const v = state.vendedores.find(x => x.id === id);
+      if (!v) return;
+      document.getElementById('vend-edit-id').value = v.id;
+      document.getElementById('vend-nome').value = v.nome;
+      document.getElementById('vend-meta').value = v.meta;
+      document.getElementById('vend-vendido').value = v.vendidoBase || 0;
+      document.getElementById('vend-entregue').value = v.entregueBase || 0;
+      document.getElementById('vend-cancelado').value = v.canceladoBase || 0;
+      document.getElementById('vend-nome').focus();
+    };
+    window.deleteVendedor = (id) => {
+      if (!requireAdmin()) return;
+      openConfirm('Deseja excluir este vendedor?', () => {
+        state.vendedores = state.vendedores.filter(x => x.id !== id);
+        saveState(); renderAll(); showToast('Vendedor excluído.');
+      });
+    };
+
+    function renderPedidos() {
+      const q = (document.getElementById('pedido-search')?.value || '').toLowerCase();
+      const fv = document.getElementById('pedido-filter-vendedor')?.value || '';
+      const fs = document.getElementById('pedido-filter-status')?.value || '';
+      const filtered = state.pedidos.filter(p =>
+        (!q || p.chamado.toLowerCase().includes(q) || p.cliente.toLowerCase().includes(q) || (p.codigoPN || '').toLowerCase().includes(q)) &&
+        (!fv || String(p.vendedorId) === fv) &&
+        (!fs || p.status === fs)
+      );
+
+      document.getElementById('pedidos-tbody').innerHTML = filtered.length ? filtered.map(p => {
+        const val = getPedidoValor(p);
+        const qtd = getPedidoQtd(p);
+        const com = getPedidoComissao(p);
+        const veic = calcVeiculo(p.peso, qtd, p.temLa, p.veiculoManual);
+        const delBtn = isAdmin ? `<button onclick="deletePedido(${p.id})" class="text-xs font-semibold text-rose-600 hover:underline">Excluir</button>` : '';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(p.chamado)}</td>
+            <td class="px-4 py-3">${escapeHtml(p.cliente)}</td>
+            <td class="px-4 py-3 text-xs font-semibold text-slate-600">${escapeHtml(p.uf || '-')}</td>
+            <td class="px-4 py-3">${escapeHtml(getVendedorNome(p.vendedorId))}</td>
+            <td class="px-4 py-3 text-center">
+              <button onclick="openItensModal(${p.id})" class="rounded-lg bg-slate-100 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200">
+                Ver (${(p.itens || []).length})
+              </button>
+            </td>
+            <td class="px-4 py-3 text-right text-slate-700">${qtd || '-'}</td>
+            <td class="px-4 py-3 text-right font-medium">${fmtBRL(val)}</td>
+            <td class="px-4 py-3">
+              <span class="rounded-full ${p.temLa ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'} px-2.5 py-1 text-xs font-semibold">${veic}</span>
+            </td>
+            <td class="px-4 py-3">
+              <select onchange="updatePedidoStatus(${p.id}, this.value)" class="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 focus:border-red-500 focus:outline-none">
+                ${['AGENDAMENTO','AGUARDANDO DT','FATURADO','ENTREGUE','CANCELADO'].map(st =>
+                  `<option value="${st}" ${p.status === st ? 'selected' : ''}>${st}</option>`
+                ).join('')}
+              </select>
+            </td>
+            <td class="px-4 py-3 text-right font-semibold ${com > 0 ? 'text-emerald-700' : 'text-slate-400'}">${fmtBRL(com)}</td>
+            <td class="px-4 py-3 text-center whitespace-nowrap">
+              <button onclick="editPedido(${p.id})" class="mr-2 text-xs font-semibold text-slate-700 hover:text-red-600">Editar</button>
+              ${delBtn}
+            </td>
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="11" class="px-4 py-6 text-center text-slate-400">Nenhum pedido encontrado.</td></tr>`;
+    }
+
+    window.updatePedidoStatus = (id, st) => {
+      const p = state.pedidos.find(x => x.id === id);
+      if (!p) return;
+      p.status = st; saveState(); renderAll(); showToast(`Pedido ${p.chamado} alterado para ${st}.`);
+    };
+    window.deletePedido = (id) => {
+      if (!requireAdmin()) return;
+      openConfirm('Deseja excluir este pedido?', () => {
+        state.pedidos = state.pedidos.filter(x => x.id !== id);
+        if (Number(document.getElementById('ped-edit-id').value) === id) resetPedidoForm();
+        saveState(); renderAll(); showToast('Pedido excluído.');
+      });
+    };
+
+    function renderComissoes() {
+      let tAco = 0, tPlacas = 0, tGlas = 0, tCompl = 0, tTotal = 0;
+      document.getElementById('comissoes-tbody').innerHTML = state.vendedores.map(v => {
+        const entregues = state.pedidos.filter(p => Number(p.vendedorId) === Number(v.id) && p.status === 'ENTREGUE');
+        let cAco = 0, cPlacas = 0, cGlas = 0, cCompl = 0;
+        entregues.forEach(p => {
+          (p.itens || []).forEach(it => {
+            const val = Number(it.valor) || 0;
+            if (it.categoria === 'aco') cAco += val * COMISSAO_RATES.aco.pct;
+            else if (it.categoria === 'placas') cPlacas += val * COMISSAO_RATES.placas.pct;
+            else if (it.categoria === 'glasroc') cGlas += val * COMISSAO_RATES.glasroc.pct;
+            else if (it.categoria === 'complementos') cCompl += val * COMISSAO_RATES.complementos.pct;
+          });
+        });
+        const total = cAco + cPlacas + cGlas + cCompl;
+        tAco += cAco; tPlacas += cPlacas; tGlas += cGlas; tCompl += cCompl; tTotal += total;
+        const badgeHtml = isAdmin
+          ? `<button onclick="toggleComissaoPago(${v.id})" class="rounded-full px-3 py-1 text-xs font-semibold ${v.pago ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${v.pago ? 'Pago' : 'Pendente'}</button>`
+          : `<span class="rounded-full px-3 py-1 text-xs font-semibold ${v.pago ? 'bg-emerald-100 text-emerald-700' : 'bg-amber-100 text-amber-700'}">${v.pago ? 'Pago' : 'Pendente'}</span>`;
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(v.nome)}</td>
+            <td class="px-4 py-3 text-right">${fmtBRL(cAco)}</td>
+            <td class="px-4 py-3 text-right">${fmtBRL(cPlacas)}</td>
+            <td class="px-4 py-3 text-right">${fmtBRL(cGlas)}</td>
+            <td class="px-4 py-3 text-right">${fmtBRL(cCompl)}</td>
+            <td class="px-4 py-3 text-right font-bold text-slate-900">${fmtBRL(total)}</td>
+            <td class="px-4 py-3 text-center">${badgeHtml}</td>
+          </tr>
+        `;
+      }).join('');
+
+      document.getElementById('comissoes-tfoot').innerHTML = `
+        <tr>
+          <td class="px-4 py-3">TOTAL</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tAco)}</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tPlacas)}</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tGlas)}</td>
+          <td class="px-4 py-3 text-right">${fmtBRL(tCompl)}</td>
+          <td class="px-4 py-3 text-right text-red-600">${fmtBRL(tTotal)}</td>
+          <td></td>
+        </tr>
+      `;
+    }
+
+    window.toggleComissaoPago = (id) => {
+      if (!requireAdmin()) return;
+      const v = state.vendedores.find(x => x.id === id);
+      if (!v) return;
+      v.pago = !v.pago; saveState(); renderComissoes(); showToast(`Status de ${v.nome}: ${v.pago ? 'Pago' : 'Pendente'}`);
+    };
+
+    function renderPaletizacao() {
+      const q = (document.getElementById('pal-search')?.value || '').toLowerCase();
+      const fc = document.getElementById('pal-filter-cat')?.value || '';
+      const filtered = state.paletizacao.filter(p =>
+        (!q || p.codigo.toLowerCase().includes(q) || p.produto.toLowerCase().includes(q)) && (!fc || p.cat === fc)
+      );
+      document.getElementById('pal-tbody').innerHTML = filtered.length ? filtered.map(p => {
+        const pesoPal = (p.qtd > 0 && p.peso > 0) ? fmtNum(p.qtd * p.peso) : '-';
+        const acoes = isAdmin ? `<td class="admin-only px-4 py-3 text-center"><button onclick="deletePal(${p.id})" class="text-xs font-semibold text-rose-600 hover:underline">Excluir</button></td>` : '';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="px-4 py-3 font-mono text-xs font-semibold text-slate-800">${escapeHtml(p.codigo)}</td>
+            <td class="px-4 py-3">${escapeHtml(p.produto)}</td>
+            <td class="px-4 py-3"><span class="rounded-full ${p.cat === 'Lã' ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'} px-2.5 py-0.5 text-xs font-semibold">${escapeHtml(p.cat)}</span></td>
+            <td class="px-4 py-3 text-right">${p.qtd || '-'}</td>
+            <td class="px-4 py-3 text-right">${p.peso ? fmtNum(p.peso) : '-'}</td>
+            <td class="px-4 py-3 text-right font-medium">${pesoPal}</td>
+            ${acoes}
+          </tr>
+        `;
+      }).join('') : `<tr><td colspan="${isAdmin ? 7 : 6}" class="px-4 py-6 text-center text-slate-400">Nenhum produto encontrado.</td></tr>`;
+    }
+
+    window.deletePal = (id) => {
+      if (!requireAdmin()) return;
+      openConfirm('Deseja excluir este produto da paletização?', () => {
+        state.paletizacao = state.paletizacao.filter(x => x.id !== id);
+        saveState(); renderAll(); showToast('Produto excluído.');
+      });
+    };
+
+    function renderPortal() {
+      document.getElementById('links-list').innerHTML = state.portal.links.map(l => `
+        <li class="flex items-center justify-between py-2.5">
+          <a href="${escapeHtml(l.url)}" target="_blank" rel="noopener" class="font-medium text-red-600 hover:underline">${escapeHtml(l.titulo)}</a>
+          ${isAdmin ? `<button onclick="deleteLink(${l.id})" class="text-xs text-slate-400 hover:text-rose-600">Remover</button>` : ''}
+        </li>
+      `).join('');
+      document.getElementById('contatos-list').innerHTML = state.portal.contatos.map(c => `
+        <li class="flex items-center justify-between py-2.5">
+          <div>
+            <p class="font-semibold text-slate-800">${escapeHtml(c.setor)} — ${escapeHtml(c.nome)}</p>
+            <p class="text-xs text-slate-500">${escapeHtml(c.tel)}</p>
+          </div>
+          ${isAdmin ? `<button onclick="deleteContato(${c.id})" class="text-xs text-slate-400 hover:text-rose-600">Remover</button>` : ''}
+        </li>
+      `).join('');
+      document.getElementById('portal-notas').value = state.portal.notas || '';
+    }
+    window.deleteLink = (id) => { if (!requireAdmin()) return; state.portal.links = state.portal.links.filter(x => x.id !== id); saveState(); renderPortal(); };
+    window.deleteContato = (id) => { if (!requireAdmin()) return; state.portal.contatos = state.portal.contatos.filter(x => x.id !== id); saveState(); renderPortal(); };
+
+    function renderAll() {
+      renderDashboard();
+      renderVendedorSelects();
+      renderVendedores();
+      renderDraftItens();
+      renderPedidos();
+      renderComissoes();
+      renderPaletizacao();
+      renderPortal();
+      applyRoleUI();
+    }
+
+    // Forms
+    document.getElementById('vendedor-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!requireAdmin()) return;
+      const editId = Number(document.getElementById('vend-edit-id').value);
+      const data = {
+        nome: document.getElementById('vend-nome').value.trim().toUpperCase(),
+        meta: Number(document.getElementById('vend-meta').value) || 0,
+        vendidoBase: Number(document.getElementById('vend-vendido').value) || 0,
+        entregueBase: Number(document.getElementById('vend-entregue').value) || 0,
+        canceladoBase: Number(document.getElementById('vend-cancelado').value) || 0
+      };
+      if (editId) {
+        const idx = state.vendedores.findIndex(x => x.id === editId);
+        if (idx >= 0) state.vendedores[idx] = { ...state.vendedores[idx], ...data };
+      } else {
+        state.vendedores.push({ id: Date.now(), ...data, pago: false });
+      }
+      e.target.reset(); document.getElementById('vend-edit-id').value = '';
+      saveState(); renderAll(); showToast('Vendedor salvo!');
+    });
+
+    function updateVeiculoPreview() {
+      const peso = Number(document.getElementById('ped-peso')?.value) || 0;
+      const quantitativo = Number(document.getElementById('ped-quantitativo')?.value) || 0;
+      const temLa = !!document.getElementById('ped-la')?.checked;
+      document.getElementById('ped-veiculo-preview').textContent = `Veículo: ${calcVeiculo(peso, quantitativo, temLa)}`;
+    }
+    document.getElementById('ped-peso')?.addEventListener('input', updateVeiculoPreview);
+    document.getElementById('ped-la')?.addEventListener('change', updateVeiculoPreview);
+
+    document.getElementById('pedido-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!draftItens.length) {
+        showToast('Adicione pelo menos 1 item antes de salvar o pedido.');
+        return;
+      }
+      const totalQtd = draftItens.reduce((s, it) => s + (Number(it.qtdUnit) || 0), 0);
+      const editId = Number(document.getElementById('ped-edit-id').value);
+      const payload = {
+        chamado: document.getElementById('ped-chamado').value.trim(),
+        dataAbertura: document.getElementById('ped-data').value || '',
+        codigoPN: document.getElementById('ped-pn').value.trim().toUpperCase(),
+        cliente: document.getElementById('ped-cliente').value.trim(),
+        uf: document.getElementById('ped-uf').value.trim().toUpperCase(),
+        vendedorId: Number(document.getElementById('ped-vendedor').value),
+        peso: Number(document.getElementById('ped-peso').value) || 0,
+        quantitativo: totalQtd,
+        temLa: document.getElementById('ped-la').checked,
+        status: document.getElementById('ped-status').value,
+        mesEntrega: document.getElementById('ped-mes').value.trim() || '12/2026',
+        itens: [...draftItens]
+      };
+
+      if (editId) {
+        const idx = state.pedidos.findIndex(x => x.id === editId);
+        if (idx >= 0) {
+          state.pedidos[idx] = { ...state.pedidos[idx], ...payload };
+          showToast(`Pedido #${payload.chamado} atualizado!`);
+        }
+      } else {
+        state.pedidos.unshift({ id: Date.now(), ...payload });
+        showToast('Pedido salvo com itens e comissões atualizadas!');
+      }
+
+      resetPedidoForm();
+      saveState();
+      renderAll();
+    });
+
+    document.getElementById('pal-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!requireAdmin()) return;
+      const codigo = document.getElementById('pal-codigo').value.trim().toUpperCase();
+      const produto = document.getElementById('pal-produto').value.trim().toUpperCase();
+      if (state.paletizacao.some(p => p.codigo === codigo && p.produto === produto)) {
+        showToast('Já existe um produto com esse código e descrição.'); return;
+      }
+      state.paletizacao.unshift({
+        id: Date.now(), codigo, produto,
+        cat: document.getElementById('pal-cat').value,
+        qtd: Number(document.getElementById('pal-qtd').value) || 0,
+        peso: Number(document.getElementById('pal-peso').value) || 0
+      });
+      e.target.reset(); saveState(); renderAll(); showToast('Produto adicionado!');
+    });
+
+    document.getElementById('link-form')?.addEventListener('submit', (e) => {
+      e.preventDefault(); if (!requireAdmin()) return;
+      state.portal.links.push({ id: Date.now(), titulo: document.getElementById('link-titulo').value.trim(), url: document.getElementById('link-url').value.trim() });
+      e.target.reset(); saveState(); renderPortal(); showToast('Link salvo!');
+    });
+    document.getElementById('contato-form')?.addEventListener('submit', (e) => {
+      e.preventDefault(); if (!requireAdmin()) return;
+      state.portal.contatos.push({ id: Date.now(), setor: document.getElementById('contato-setor').value.trim(), nome: document.getElementById('contato-nome').value.trim(), tel: document.getElementById('contato-tel').value.trim() });
+      e.target.reset(); saveState(); renderPortal(); showToast('Contato adicionado!');
+    });
+    document.getElementById('save-notas-btn')?.addEventListener('click', () => {
+      if (!requireAdmin()) return;
+      state.portal.notas = document.getElementById('portal-notas').value;
+      saveState(); showToast('Anotações salvas!');
+    });
+
+    ['pedido-search', 'pedido-filter-status', 'pedido-filter-vendedor'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.addEventListener('input', renderPedidos); el.addEventListener('change', renderPedidos); }
+    });
+    ['pal-search', 'pal-filter-cat'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) { el.addEventListener('input', renderPaletizacao); el.addEventListener('change', renderPaletizacao); }
+    });
+
+    renderAll();
+  </script>
+</body>
+</html>
