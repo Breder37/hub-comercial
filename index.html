@@ -154,10 +154,16 @@
             <p class="text-xs text-slate-500">Referência: Dezembro / 2026 • Hub Comercial</p>
           </div>
         </div>
-        <button id="role-toggle-btn" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200">
-          <span id="role-dot" class="h-2 w-2 rounded-full bg-amber-500"></span>
-          <span id="role-label">Modo Equipe (Entrar Admin)</span>
-        </button>
+        <div class="flex items-center gap-2">
+          <span id="sync-status" class="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-semibold text-slate-600">
+            <span id="sync-dot" class="h-2 w-2 rounded-full bg-amber-400"></span>
+            <span id="sync-label">Sync: Conectando...</span>
+          </span>
+          <button id="role-toggle-btn" class="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-100 px-3.5 py-1.5 text-xs font-bold text-slate-700 transition hover:bg-slate-200">
+            <span id="role-dot" class="h-2 w-2 rounded-full bg-amber-500"></span>
+            <span id="role-label">Modo Equipe (Entrar Admin)</span>
+          </button>
+        </div>
       </header>
 
       <main class="flex-1 p-4 lg:p-8 space-y-6">
@@ -521,9 +527,22 @@
     </div>
   </div>
 
-  <script>
+  <script type="module">
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-app.js';
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot } from 'https://www.gstatic.com/firebasejs/11.1.0/firebase-firestore.js';
+
     const STORAGE_KEY = 'hub_comercial_v6';
     const DEFAULT_ADMIN_PASS = '121416@Pt';
+
+    const firebaseConfig = {
+      apiKey: 'AIzaSyC4Xzua9SfJ5GVMqZcgw6vbr4fSI7ekObw',
+      authDomain: 'hub-comercial-7e34a.firebaseapp.com',
+      projectId: 'hub-comercial-7e34a',
+      storageBucket: 'hub-comercial-7e34a.firebasestorage.app',
+      messagingSenderId: '1016689162203',
+      appId: '1:1016689162203:web:9205b781c873d58d3ad9fe',
+      measurementId: 'G-4RQJ1DY2SL'
+    };
 
     const COMISSAO_RATES = {
       aco: { label: 'Aço', pct: 0.01 },
@@ -672,27 +691,63 @@
       }
     };
 
-    let state = loadState();
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+    const stateDocRef = doc(db, 'hub_comercial', 'estado_atual');
+
+    let state = loadLocalState();
     let draftItens = [];
     let isAdmin = false;
     let confirmCallback = null;
+    let isApplyingRemote = false;
 
-    function loadState() {
+    function setSyncStatus(mode, text) {
+      const dot = document.getElementById('sync-dot');
+      const label = document.getElementById('sync-label');
+      if (!dot || !label) return;
+      dot.className = `h-2 w-2 rounded-full ${mode === 'online' ? 'bg-emerald-500' : 'bg-amber-400'}`;
+      label.textContent = text;
+    }
+
+    function normalizeState(parsed) {
+      const base = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      const merged = {
+        ...base,
+        ...(parsed || {}),
+        portal: { ...base.portal, ...((parsed && parsed.portal) || {}) }
+      };
+      if (!merged.adminPassword || merged.adminPassword === '1234') {
+        merged.adminPassword = DEFAULT_ADMIN_PASS;
+      }
+      return merged;
+    }
+
+    function loadLocalState() {
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          const parsed = JSON.parse(saved);
-          if (!parsed.adminPassword || parsed.adminPassword === '1234') {
-            parsed.adminPassword = DEFAULT_ADMIN_PASS;
-          }
-          return parsed;
-        }
+        if (saved) return normalizeState(JSON.parse(saved));
       } catch (e) {}
       return JSON.parse(JSON.stringify(DEFAULT_STATE));
     }
 
-    function saveState() {
+    function saveLocalState() {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+    }
+
+    async function saveState() {
+      saveLocalState();
+      if (isApplyingRemote) return;
+      try {
+        await setDoc(stateDocRef, {
+          ...state,
+          updatedAt: new Date().toISOString()
+        });
+        setSyncStatus('online', 'Sync: Online');
+      } catch (err) {
+        console.error('Erro ao salvar no Firestore:', err);
+        setSyncStatus('local', 'Sync: Local');
+        showToast('Salvo localmente (verifique regras do Firestore).');
+      }
     }
 
     function requireAdmin() {
@@ -872,7 +927,6 @@
       const m = document.getElementById('itens-modal'); m.classList.add('hidden'); m.classList.remove('flex');
     });
 
-    // Busca ao digitar no Nome do Produto -> preenche Código e Categoria automaticamente
     function mapCatFromPaletizacao(cat) {
       if (cat === 'Glasroc') return 'glasroc';
       if (cat === 'Drywall' || cat === 'Cimentícia') return 'placas';
@@ -903,7 +957,6 @@
     document.getElementById('item-nome')?.addEventListener('input', syncProdutoByNome);
     document.getElementById('item-nome')?.addEventListener('change', syncProdutoByNome);
 
-    // Preencher rapidamente — Composição da Carga (quantidade no início * valor unitário)
     function parseBRLNumber(raw) {
       const cleaned = String(raw || '')
         .replace(/R\$/gi, '')
@@ -951,7 +1004,6 @@
       lines.forEach(line => {
         const isTotalExplicit = /\b(total|subtotal|vl\.?\s*total)\b/i.test(line);
 
-        // 1) Quantidade no início da linha (ex: "60 | DW00057 | ...", "60x PLACA...", "60 - PLACA...")
         let qtdUnit = 0;
         let workingLine = line;
         const startQtdMatch = workingLine.match(/^(\d+(?:[.,]\d+)?)\s*(?:x|\||;|\t|-|–|—|\s+(?=[A-Za-zÀ-ÿ]))/i);
@@ -960,10 +1012,8 @@
           workingLine = workingLine.slice(startQtdMatch[0].length).trim();
         }
 
-        // Remove trecho de valor da linha para evitar confundir preço com quantidade
         const lineWithoutPrice = workingLine.replace(/R\$\s*[\d.,]+/gi, ' ');
 
-        // Fallback caso não exista quantidade no início
         if (!qtdUnit) {
           const qtdMatch = lineWithoutPrice.match(/(?:qtd|qtde|un|unidade|unidades|peças|pecas)[^\d]*(\d+(?:[.,]\d+)?)/i);
           if (qtdMatch) qtdUnit = Number(qtdMatch[1].replace(',', '.')) || 0;
@@ -1005,7 +1055,6 @@
           if (!catMatch) categoria = mapCatFromPaletizacao(palMatch.cat);
         }
 
-        // 2) Multiplica quantidade inicial pelo valor unitário (salvo se explicitamente marcado como total)
         const valor = (qtdUnit > 0 && !isTotalExplicit)
           ? qtdUnit * valorInformado
           : valorInformado;
@@ -1039,7 +1088,6 @@
       updateVeiculoPreview();
     }
 
-    // Draft Items (Pedidos form)
     function renderDraftItens() {
       const tbody = document.getElementById('draft-itens-tbody');
       const tfoot = document.getElementById('draft-itens-tfoot');
@@ -1149,7 +1197,6 @@
       document.getElementById('pedido-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
 
-    // Navigation
     const pageTitles = {
       dashboard: 'Visão Geral',
       vendedores: 'Vendedores e Metas',
@@ -1179,7 +1226,6 @@
     document.getElementById('close-sidebar-btn')?.addEventListener('click', () => toggleMobileSidebar(false));
     document.getElementById('mobile-overlay')?.addEventListener('click', () => toggleMobileSidebar(false));
 
-    // Renders
     function renderDashboard() {
       let meta = 0, vendido = 0, entregue = 0, cancelado = 0, pendente = 0;
       const list = state.vendedores.map(v => {
@@ -1461,7 +1507,6 @@
       applyRoleUI();
     }
 
-    // Forms
     document.getElementById('vendedor-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       if (!requireAdmin()) return;
@@ -1573,7 +1618,32 @@
       if (el) { el.addEventListener('input', renderPaletizacao); el.addEventListener('change', renderPaletizacao); }
     });
 
-    renderAll();
+    async function initCloudSync() {
+      renderAll();
+      try {
+        const snap = await getDoc(stateDocRef);
+        if (!snap.exists()) {
+          await setDoc(stateDocRef, { ...state, updatedAt: new Date().toISOString() });
+        }
+        onSnapshot(stateDocRef, (docSnap) => {
+          if (!docSnap.exists()) return;
+          isApplyingRemote = true;
+          state = normalizeState(docSnap.data());
+          saveLocalState();
+          renderAll();
+          setSyncStatus('online', 'Sync: Online');
+          isApplyingRemote = false;
+        }, (err) => {
+          console.error('Erro no listener do Firestore:', err);
+          setSyncStatus('local', 'Sync: Local');
+        });
+      } catch (err) {
+        console.error('Falha ao conectar Firestore:', err);
+        setSyncStatus('local', 'Sync: Local');
+      }
+    }
+
+    initCloudSync();
   </script>
 </body>
 </html>
